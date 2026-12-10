@@ -1,0 +1,106 @@
+name: Kurt27 Android APK Derleyici
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu İndir
+        uses: actions/checkout@v4
+
+      - name: Node.js 20 Kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Java JDK 17 Kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Sistem Android SDK Lisanslarını Onayla
+        run: |
+          if [ -d "$ANDROID_HOME/cmdline-tools/latest/bin" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          elif [ -d "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" ]; then
+            yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
+
+      - name: Bağımlılıkları Yükle & Android Platformunu Temiz Oluştur
+        run: |
+          npm install --no-audit --no-fund
+          rm -rf android
+          npx cap add android
+          npx cap sync android
+
+      - name: AndroidManifest İzinlerini, Kimliği & Sürüm Bilgisini Doğrula
+        run: |
+          python3 - << 'EOF'
+          import os, re, json
+
+          with open("capacitor.config.json", "r", encoding="utf-8") as f:
+              cfg = json.load(f)
+          app_id = cfg.get("appId", "com.kurt27.uygulama")
+          app_name = cfg.get("appName", "Kurt27 Uygulamam")
+
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          if os.path.exists(manifest_path):
+              with open(manifest_path, "r", encoding="utf-8") as f:
+                  content = f.read()
+              permissions = [
+                  "android.permission.INTERNET",
+                  "android.permission.CAMERA",
+                  "android.permission.ACCESS_FINE_LOCATION",
+                  "android.permission.ACCESS_COARSE_LOCATION",
+                  "android.permission.READ_MEDIA_IMAGES",
+                  "android.permission.READ_EXTERNAL_STORAGE",
+                  "android.permission.WRITE_EXTERNAL_STORAGE",
+                  "android.permission.RECORD_AUDIO"
+              ]
+              inject = []
+              for perm in permissions:
+                  if perm not in content:
+                      inject.append(f'    <uses-permission android:name="{perm}" />')
+              if inject and "<application" in content:
+                  content = content.replace("<application", "\n".join(inject) + "\n\n    <application", 1)
+                  with open(manifest_path, "w", encoding="utf-8") as f:
+                      f.write(content)
+
+          gradle_path = "android/app/build.gradle"
+          if os.path.exists(gradle_path):
+              with open(gradle_path, "r", encoding="utf-8") as f:
+                  g = f.read()
+              g = re.sub(r'applicationId\s+"[^"]+"', f'applicationId "{app_id}"', g, count=1)
+              g = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.0.0"', g, count=1)
+              with open(gradle_path, "w", encoding="utf-8") as f:
+                  f.write(g)
+
+          strings_path = "android/app/src/main/res/values/strings.xml"
+          if os.path.exists(strings_path):
+              with open(strings_path, "r", encoding="utf-8") as f:
+                  s = f.read()
+              safe_xml_name = app_name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+              s = re.sub(r'<string name="app_name">.*?</string>', f'<string name="app_name">{safe_xml_name}</string>', s, count=1)
+              s = re.sub(r'<string name="title_activity_main">.*?</string>', f'<string name="title_activity_main">{safe_xml_name}</string>', s, count=1)
+              with open(strings_path, "w", encoding="utf-8") as f:
+                  f.write(s)
+          EOF
+
+      - name: Doğrudan Kurulabilir Debug APK Derle & İsimlendir
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/DiyetLab-Akilli-Tabak-Besin-An-cskcjc-v1.0.0.apk"
+
+      - name: APK Dosyasını Yayınla (DiyetLab-Akilli-Tabak-Besin-An-cskcjc-v1.0.0.apk)
+        uses: actions/upload-artifact@v4
+        with:
+          name: DiyetLab-Akilli-Tabak-Besin-An-cskcjc-v1.0.0-APK
+          path: android/app/build/outputs/apk/debug/DiyetLab-Akilli-Tabak-Besin-An-cskcjc-v1.0.0.apk
+          if-no-files-found: error
