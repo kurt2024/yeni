@@ -1,0 +1,9 @@
+{
+  "id": "com.kurt27.diyetlab_akilli_ta_ucskcjc",
+  "version": "1.0.0",
+  "vendor": "Kurt27 Studio",
+  "type": "web",
+  "main": "index.html",
+  "title": "DiyetLab Akıllı Tabak & Besin An",
+  "icon": "icon.png"
+}

@@ -1,0 +1,18 @@
+{
+  "name": "diyetlabakillitaucskcjc",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DiyetLab Akıllı Tabak & Besin An — Kurt27 Studio v0.9 ile üretildi",
+  "scripts": {
+    "build": "echo 'Web assets ready in www/'"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/filesystem": "^6.0.1",
+    "@capacitor/share": "^6.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/android": "^6.1.2"
+  }
+}
